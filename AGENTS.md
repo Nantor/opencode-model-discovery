@@ -15,7 +15,12 @@ npm run test         # vitest src scripts (watch)
 npm run test:run     # vitest run src scripts
 npm run test:host    # build + actual OpenCode 2.2.3 smoke (OPENCODE_SMOKE_BINARY overrides CLI)
 npm run debug:provider -- <provider-id> # query V2 config/runtime APIs and discovery endpoints
+npm run deploy:local # build (slim default; -- --variant=fallback) + copy to ~/.config/opencode/plugins + `opencode service restart`
 ```
+
+- CI and release run `lint`, `test:run`, `build` (Node from `.nvmrc`, 24). Pushing to `master` with an untagged `package.json` version creates a tag and GitHub release, so bump the version only when intending to release.
+- Vitest defines `BUILD_SNAPSHOT=true`; the slim bundle (`BUILD_SNAPSHOT=false`) is not exercised by unit tests.
+- `dev.env`, `opencode.json(c)`, `*.env`, `debug/*` are gitignored local files; `dev.env` holds real credentials, so never print or commit it.
 
 ## Architecture
 
