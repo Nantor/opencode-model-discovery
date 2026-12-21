@@ -158,6 +158,11 @@ describe.each(["earlier", "later"] as const)("V2 discovery lifecycle (%s provide
       h.replay();
       await settle();
       const output = h.replay();
+      const pkg = (id: string): unknown => output.get(`gateway/${id}`)?.package;
+      expect(pkg("claude")).toBe("@opencode/ai/providers/anthropic-compatible");
+      expect(pkg("gpt")).toBe("@opencode/ai/providers/openai");
+      expect(pkg("gemini")).toBe("@opencode/ai/providers/google");
+      expect(pkg("plain")).toBeUndefined();
       const base = (id: string): unknown => (output.get(`gateway/${id}`)?.settings as Record<string, unknown> | undefined)?.baseURL;
       expect(base("claude")).toBe("http://litellm:4000/v1");
       expect(base("gpt")).toBe("http://litellm:4000/v1");

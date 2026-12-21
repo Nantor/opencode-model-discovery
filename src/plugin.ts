@@ -323,7 +323,7 @@ export async function discoverProviderModels(
       const draft = modelInfoDraft(model, info);
       const packageName = nativeModelPackage(entry);
       if (packageName) {
-        model.npm = packageName;
+        // V2-only: legacy config entries cannot express the package's base URL.
         draft.package = packageName;
         // Native routes append their path (/messages, /responses) to the base URL
         // verbatim, so the version segment must be part of it, whether or not the

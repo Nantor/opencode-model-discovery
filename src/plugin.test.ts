@@ -347,7 +347,6 @@ describe("applyDiscovery", () => {
     const provider = providerFor(config, "gateway");
     expect(provider.models?.["gpt-4o"]).toEqual(enrichExistingModels ? {
       ...manual, attachment: true,
-      npm: "@opencode/ai/providers/openai",
       limit: { ...manual.limit, input: 128000 },
       cost: { ...manual.cost, cache_read: 1 },
     } : manual);
@@ -672,7 +671,7 @@ describe("applyDiscovery", () => {
     expect(providerFor(config, "gateway").models?.["provider-specific-chat-model"]).toBeDefined();
   });
 
-  it("selects native packages from upstream model families and keeps compatible fallback", async () => {
+  it("keeps V2-only native packages out of legacy config entries", async () => {
     const entries = [
       { model_name: "company-claude", litellm_params: { model: "anthropic/claude-sonnet-4" }, model_info: {} },
       { model_name: "company-gpt", litellm_params: { model: "openai/gpt-5" }, model_info: {} },
@@ -699,13 +698,13 @@ describe("applyDiscovery", () => {
     await applyDiscovery(config);
 
     const models = providerFor(config, "gateway").models;
-    expect(models?.["company-claude"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
+    expect(models?.["company-claude"]?.npm).toBeUndefined();
     expect(models?.["company-gpt"]?.npm).toBe("@custom/openai-chat");
-    expect(models?.["company-gemini"]?.npm).toBe("@opencode/ai/providers/google");
-    expect(models?.["company-bedrock"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
-    expect(models?.["claude-fable-5-1*"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
+    expect(models?.["company-gemini"]?.npm).toBeUndefined();
+    expect(models?.["company-bedrock"]?.npm).toBeUndefined();
+    expect(models?.["claude-fable-5-1*"]?.npm).toBeUndefined();
     expect(models?.mixed?.npm).toBeUndefined();
-    expect(models?.["plain-claude"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
+    expect(models?.["plain-claude"]?.npm).toBeUndefined();
     expect(models?.unknown?.npm).toBeUndefined();
     expect(models?.["vllm-llama"]?.npm).toBeUndefined();
     expect(models?.oss?.npm).toBeUndefined();

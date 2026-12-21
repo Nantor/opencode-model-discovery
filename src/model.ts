@@ -70,7 +70,6 @@ export function materializeModelInfo(providerID: string, id: string, draft: Disc
 
 /** Keep applyDiscovery's exported config-style interface compatible. */
 export function applyModelInfoDraft(entry: OpenCodeModelEntry, draft: DiscoveredModelInfo): void {
-  if (draft.package !== undefined) entry.npm = draft.package;
   if (draft.family !== undefined) entry.family = draft.family;
   if (draft.capabilities?.tools !== undefined) entry.tool_call = draft.capabilities.tools;
   if (draft.capabilities?.input && draft.capabilities.output) {
