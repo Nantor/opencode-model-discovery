@@ -16,6 +16,7 @@ import {
   fetchModelInfo,
   fetchModels,
   isLiteLLMModel,
+  normalizeBaseURL,
   sanitizeLiteLLMModelInfoEntry,
 } from "./fetch.js";
 import { enhanceModelInfo, findModelsDevEntry, getModelsDevData } from "./models-dev.js";
@@ -55,6 +56,41 @@ const ENDPOINT_ONLY_MODEL_MODES = new Set([
   "realtime",
   "batch",
 ]);
+
+const NATIVE_MODEL_PACKAGES = {
+  anthropic: "@opencode/ai/providers/anthropic-compatible",
+  openai: "@opencode/ai/providers/openai",
+  google: "@opencode/ai/providers/google",
+} as const;
+
+/** Select a native protocol only when LiteLLM identifies a model family it exposes through a unified endpoint. */
+function nativeModelPackage(entry: LiteLLMModelInfoEntry): string | undefined {
+  const upstream = entry.litellm_params.model?.toLowerCase();
+  const explicitProvider = entry.litellm_params.custom_llm_provider?.toLowerCase()
+    ?? entry.model_info.litellm_provider?.toLowerCase();
+  const prefixedProvider = upstream?.includes("/") ? upstream.slice(0, upstream.indexOf("/")) : undefined;
+  const provider = explicitProvider ?? prefixedProvider;
+
+  // Provider describes the hosting platform, not necessarily the model family:
+  // Google, Azure, and Bedrock can all serve Claude. Prefer identifiable model
+  // IDs before considering provider metadata; ambiguous identities fall back.
+  const candidates = [upstream, entry.model_info.base_model?.toLowerCase(), upstream ? undefined : entry.model_name.toLowerCase()]
+    .filter((value): value is string => value !== undefined);
+  const families = new Set<string>();
+  for (const id of candidates) {
+    if (/(?:^|[./_-])claude(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.anthropic);
+    // gpt-oss is an open-weight family usually served by non-OpenAI hosts without /v1/responses.
+    if (/(?:^|[./_-])(?:gpt(?![./_-]?oss)|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.openai);
+    if (/(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.google);
+  }
+  if (families.size > 1) return undefined;
+  if (families.size === 1) return [...families][0];
+  // No provider-only fallback for "openai": LiteLLM reports it for any generic
+  // OpenAI-compatible backend (vLLM, Ollama, ...), which may lack /v1/responses.
+  if (provider === "anthropic") return NATIVE_MODEL_PACKAGES.anthropic;
+  if (provider === "gemini" || provider === "google") return NATIVE_MODEL_PACKAGES.google;
+  return undefined;
+}
 
 async function readOrFetchCache<T>(
   storage: Storage | undefined,
@@ -285,6 +321,16 @@ export async function discoverProviderModels(
       if (!model) continue;
       const info = entry.model_info;
       const draft = modelInfoDraft(model, info);
+      const packageName = nativeModelPackage(entry);
+      if (packageName) {
+        // V2-only: legacy config entries cannot express the package's base URL.
+        draft.package = packageName;
+        // Native routes append their path (/messages, /responses) to the base URL
+        // verbatim, so the version segment must be part of it, whether or not the
+        // configured URL included /v1.
+        const versionPath = packageName === NATIVE_MODEL_PACKAGES.google ? "/v1beta" : "/v1";
+        draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}${versionPath}` };
+      }
       const tokenField = maxTokensField(entry);
       if (tokenField) {
         draft.compatibility = { ...draft.compatibility, maxTokensField: tokenField };

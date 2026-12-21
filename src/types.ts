@@ -129,7 +129,7 @@ export type LiteLLMModelInfo = {
   updated_by?: unknown;
   created_at?: unknown;
   created_by?: unknown;
-  base_model?: unknown;
+  base_model?: string;
   tier?: unknown;
   team_id?: unknown;
   team_public_model_name?: unknown;
@@ -177,6 +177,8 @@ export type OpenCodeModelModalities = Modalities;
 
 export interface OpenCodeModelEntry {
   id?: string;
+  /** Legacy config name for the V2 model-level runtime package. */
+  npm?: string;
   name?: string;
   family?: string;
   attachment?: boolean;

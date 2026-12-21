@@ -96,11 +96,16 @@ export function sanitizeModelInfoFields(entry: {
   const result: LiteLLMModelInfoEntry = { model_name: entry.model_name, litellm_params: {}, model_info: {} };
   const params = entry.litellm_params;
   if (typeof params.model === "string") result.litellm_params.model = params.model;
+  if (typeof params.custom_llm_provider === "string") {
+    result.litellm_params.custom_llm_provider = params.custom_llm_provider;
+  }
   if (typeof params.merge_reasoning_content_in_choices === "boolean") {
     result.litellm_params.merge_reasoning_content_in_choices = params.merge_reasoning_content_in_choices;
   }
   const info = entry.model_info;
   if (typeof info.mode === "string") result.model_info.mode = info.mode;
+  if (typeof info.litellm_provider === "string") result.model_info.litellm_provider = info.litellm_provider;
+  if (typeof info.base_model === "string") result.model_info.base_model = info.base_model;
   if (Array.isArray(info.supported_openai_params)) {
     result.model_info.supported_openai_params = info.supported_openai_params.filter(
       (param: unknown): param is string => typeof param === "string",

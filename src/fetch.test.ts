@@ -26,6 +26,15 @@ describe("sanitizeLiteLLMModelInfoEntry", () => {
     expect(sanitizeLiteLLMModelInfoEntry(chat)).toEqual(chat);
   });
 
+  it("retains provider identity used for native package selection", () => {
+    const entry = {
+      model_name: "alias",
+      litellm_params: { model: "upstream", custom_llm_provider: "anthropic" },
+      model_info: { litellm_provider: "openai", base_model: "openai/gpt-5" },
+    };
+    expect(sanitizeLiteLLMModelInfoEntry(entry)).toEqual(entry);
+  });
+
   it.each([null, 42, {}, ["chat"]])("drops invalid mode and alias independently: %j", (invalid) => {
     const entry = {
       model_name: "public",
@@ -166,8 +175,7 @@ describe("fetchModelInfo", () => {
     } as unknown as Response);
 
     const result = await fetchModelInfo("http://localhost:4000");
-    const { litellm_provider: _provider, ...model_info } = entries[0].model_info;
-    expect(result).toEqual([{ ...entries[0], model_info }]);
+    expect(result).toEqual(entries);
   });
 
   it("throws on non-OK HTTP status", async () => {

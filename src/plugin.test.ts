@@ -210,7 +210,7 @@ describe("applyDiscovery", () => {
     const entries = await storage.scan({ prefix: "discovery:" });
     expect(entries.entries).toHaveLength(2);
     expect(JSON.stringify(entries)).not.toContain("synthetic-");
-    for (const { key } of entries.entries) expect(key).toMatch(/^discovery:v2:/);
+    for (const { key } of entries.entries) expect(key).toMatch(/^discovery:v3:/);
   });
 
   it("invalidates legacy raw-response caches without reading or migrating their contents", async () => {
@@ -229,7 +229,7 @@ describe("applyDiscovery", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(Object.keys(providerFor(config, "gateway").models!)).toEqual(["new-model"]);
     expect(get).not.toHaveBeenCalledWith(legacyKey);
-    expect(JSON.stringify(await storage.scan({ prefix: "discovery:v2:" }))).not.toContain("synthetic-legacy-secret");
+    expect(JSON.stringify(await storage.scan({ prefix: "discovery:v3:" }))).not.toContain("synthetic-legacy-secret");
     // Namespace invalidation intentionally leaves old storage for separate removal.
     expect(await storage.get(legacyKey)).toBeDefined();
   });
@@ -669,6 +669,45 @@ describe("applyDiscovery", () => {
     expect(providerFor(config, "gateway").models?.["text-embedding-3-small"]).toBeUndefined();
     expect(providerFor(config, "gateway").models?.["gpt-image-1"]).toBeUndefined();
     expect(providerFor(config, "gateway").models?.["provider-specific-chat-model"]).toBeDefined();
+  });
+
+  it("keeps V2-only native packages out of legacy config entries", async () => {
+    const entries = [
+      { model_name: "company-claude", litellm_params: { model: "anthropic/claude-sonnet-4" }, model_info: {} },
+      { model_name: "company-gpt", litellm_params: { model: "openai/gpt-5" }, model_info: {} },
+      { model_name: "company-gemini", litellm_params: { model: "gemini/gemini-2.5-pro" }, model_info: {} },
+      { model_name: "company-bedrock", litellm_params: { model: "bedrock/us.anthropic.claude-3-7-sonnet" }, model_info: {} },
+      { model_name: "claude-fable-5-1*", litellm_params: { model: "claude-fable-5-1*" }, model_info: { litellm_provider: "Google" } },
+      { model_name: "mixed", litellm_params: { model: "anthropic/claude-sonnet" }, model_info: { base_model: "openai/gpt-5" } },
+      { model_name: "plain-claude", litellm_params: { model: "claude-opus-4" }, model_info: {} },
+      { model_name: "unknown", litellm_params: { model: "acme/coder" }, model_info: {} },
+      { model_name: "vllm-llama", litellm_params: { model: "openai/meta-llama/Llama-3.1-8B" }, model_info: { litellm_provider: "openai" } },
+      { model_name: "oss", litellm_params: { model: "openai/gpt-oss-120b" }, model_info: { litellm_provider: "openai" } },
+    ];
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => ({
+      ok: true,
+      json: async () => input.toString().includes("/models")
+        ? { data: entries.map(({ model_name }) => ({ id: model_name })) }
+        : { data: entries },
+    }) as Response);
+    const config: OpenCodeConfig = { provider: { gateway: {
+      options: { baseURL: "https://llm.example.com/v1", "opencode-model-discovery": { discovery: true } },
+      models: { "company-gpt": { npm: "@custom/openai-chat" } },
+    } } };
+
+    await applyDiscovery(config);
+
+    const models = providerFor(config, "gateway").models;
+    expect(models?.["company-claude"]?.npm).toBeUndefined();
+    expect(models?.["company-gpt"]?.npm).toBe("@custom/openai-chat");
+    expect(models?.["company-gemini"]?.npm).toBeUndefined();
+    expect(models?.["company-bedrock"]?.npm).toBeUndefined();
+    expect(models?.["claude-fable-5-1*"]?.npm).toBeUndefined();
+    expect(models?.mixed?.npm).toBeUndefined();
+    expect(models?.["plain-claude"]?.npm).toBeUndefined();
+    expect(models?.unknown?.npm).toBeUndefined();
+    expect(models?.["vllm-llama"]?.npm).toBeUndefined();
+    expect(models?.oss?.npm).toBeUndefined();
   });
 
   it.each(["missing", "conflicting", "unavailable"])("excludes image-generation modes from /models when model info is %s", async (infoState) => {

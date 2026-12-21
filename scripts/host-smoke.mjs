@@ -22,8 +22,10 @@ const metadata = {
   supported_openai_params: ["max_tokens"],
   input_cost_per_token: 0.000002, output_cost_per_token: 0.000004,
 };
-const ids = ["fresh-model", "source-model", "source-policy", "policy-model", "configured-model", "equal-defaults"];
-const entries = ids.map((model_name) => ({ model_name, litellm_params: {}, model_info: metadata }));
+const ids = ["fresh-model", "source-model", "source-policy", "policy-model", "configured-model", "equal-defaults", "claude-fable-5-1*"];
+const entries = ids.map((model_name) => model_name === "claude-fable-5-1*"
+  ? { model_name, litellm_params: { model: model_name }, model_info: { ...metadata, litellm_provider: "Google" } }
+  : { model_name, litellm_params: {}, model_info: metadata });
 entries.push({ model_name: "partial-input", litellm_params: {}, model_info: { max_input_tokens: 4096, supports_vision: false } },
   { model_name: "partial-output", litellm_params: {}, model_info: { max_output_tokens: 512, supports_function_calling: false } });
 const requests = [];
@@ -95,6 +97,8 @@ try {
     for (const enrich of [false, true]) {
       const providerID = `smoke-${enrich}`;
       const models = data.candidates[providerID];
+      assert.equal(finalModels.find((model) => model.providerID === providerID && model.id === "claude-fable-5-1*")?.package,
+        "@opencode/ai/providers/anthropic-compatible", "Claude should use Anthropic runtime");
       assert.equal(data.before[`${providerID}/policy-model`].limit.context, 200000, "Real callback received defaults");
       for (const id of ["fresh-model", "source-model", "equal-defaults"]) {
         const model = models[id];

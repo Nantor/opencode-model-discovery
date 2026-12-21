@@ -15,7 +15,12 @@ npm run test         # vitest src scripts (watch)
 npm run test:run     # vitest run src scripts
 npm run test:host    # build + actual OpenCode 2.2.3 smoke (OPENCODE_SMOKE_BINARY overrides CLI)
 npm run debug:provider -- <provider-id> # query V2 config/runtime APIs and discovery endpoints
+npm run deploy:local # build (slim default; -- --variant=fallback) + copy to ~/.config/opencode/plugins + `opencode service restart`
 ```
+
+- CI and release run `lint`, `test:run`, `build` (Node from `.nvmrc`, 24). Pushing to `master` with an untagged `package.json` version creates a tag and GitHub release, so bump the version only when intending to release.
+- Vitest defines `BUILD_SNAPSHOT=true`; the slim bundle (`BUILD_SNAPSHOT=false`) is not exercised by unit tests.
+- `dev.env`, `opencode.json(c)`, `*.env`, `debug/*` are gitignored local files; `dev.env` holds real credentials, so never print or commit it.
 
 ## Architecture
 
@@ -44,7 +49,7 @@ Limits: `max_input_tokens` supplies `limit.context` and `limit.input`; `max_outp
 - `discoverProviderModels(providerID, provider, log?, storage?, lifecycle?)`: mutates one legacy-shaped provider; V2 setup uses it with a temporary wrapper and internal cancellation/fingerprint context.
 - `createMemoryStorage()` and type `Storage`: in-memory implementation of the V2 plugin storage contract; production uses `ctx.storage`. Scans match 2.2.3 pagination: omitted/NaN limits default to 100, numeric limits are floored and clamped to 1–1000, UTF-8 byte ordering applies to keys and exclusive cursors, and `next` is returned only when more matching entries remain.
 
-The config-style helpers are a compatibility boundary, not V2 hooks. Their models use legacy fields such as `tool_call`, `modalities`, and complete `limit` objects; they cannot expose all partial V2 metadata. Their `transformRequestBody` shim is for the legacy AI SDK path and is not installed into V2 runtime settings. Actual configured entries win in those helpers; `enrichExistingModels` fills their missing fields.
+The config-style helpers are a compatibility boundary, not V2 hooks. Their models use legacy fields such as `tool_call`, `modalities`, and complete `limit` objects; they cannot expose all partial V2 metadata. Their `transformRequestBody` shim is for the legacy AI SDK path and is not installed into V2 runtime settings. Native package selection (`package`, model `settings.baseURL`) exists only in V2 drafts: the helpers never write `npm` for discovered models, because legacy entries cannot carry the matching base URL. Actual configured entries win in those helpers; `enrichExistingModels` fills their missing fields.
 
 ### Provider config
 

@@ -142,6 +142,35 @@ describe.each(["earlier", "later"] as const)("V2 discovery lifecycle (%s provide
     h.cleanup();
   });
 
+  it.each(["http://litellm:4000", "http://litellm:4000/", "http://litellm:4000/v1", "http://litellm:4000/v1/"])(
+    "gives native packages a versioned base URL independent of the configured /v1 (%s)", async (baseURL) => {
+      const entries = [
+        { model_name: "claude", litellm_params: { model: "anthropic/claude-sonnet-4" }, model_info: {} },
+        { model_name: "gpt", litellm_params: { model: "openai/gpt-5" }, model_info: {} },
+        { model_name: "gemini", litellm_params: { model: "gemini/gemini-2.5-pro" }, model_info: {} },
+        { model_name: "plain", litellm_params: { model: "acme/coder" }, model_info: {} },
+      ];
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(
+        url.includes("/models") ? { data: entries.map(({ model_name }) => ({ id: model_name })) } : { data: entries },
+      )));
+      const h = await createHarness();
+      h.source.provider.settings.baseURL = baseURL;
+      h.replay();
+      await settle();
+      const output = h.replay();
+      const pkg = (id: string): unknown => output.get(`gateway/${id}`)?.package;
+      expect(pkg("claude")).toBe("@opencode/ai/providers/anthropic-compatible");
+      expect(pkg("gpt")).toBe("@opencode/ai/providers/openai");
+      expect(pkg("gemini")).toBe("@opencode/ai/providers/google");
+      expect(pkg("plain")).toBeUndefined();
+      const base = (id: string): unknown => (output.get(`gateway/${id}`)?.settings as Record<string, unknown> | undefined)?.baseURL;
+      expect(base("claude")).toBe("http://litellm:4000/v1");
+      expect(base("gpt")).toBe("http://litellm:4000/v1");
+      expect(base("gemini")).toBe("http://litellm:4000/v1beta");
+      expect(base("plain")).toBeUndefined();
+      h.cleanup();
+    });
+
   it.each([false, undefined])("cleans disabled/unspecified discovery without starting requests (%s)", async (discovery) => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

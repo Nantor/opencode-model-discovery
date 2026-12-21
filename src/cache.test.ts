@@ -36,7 +36,7 @@ describe("discoveryCacheKey", () => {
     const keyNoAuth = discoveryCacheKey("models", "https://api.example.com");
 
     expect(key1).toBe(key2);
-    expect(key1).toMatch(/^discovery:v2:models:[a-f0-9]{64}:[a-f0-9]{64}$/);
+    expect(key1).toMatch(/^discovery:v3:models:[a-f0-9]{64}:[a-f0-9]{64}$/);
     expect(key1).not.toContain("https://api.example.com");
     expect(key1).not.toContain("secret-key");
     expect(keyNoAuth).not.toBe(key1);
@@ -86,11 +86,11 @@ describe("discovery cache projections", () => {
     };
     const entry = {
       model_name: "public-route*",
-      litellm_params: { model: "upstream-alias", merge_reasoning_content_in_choices: false },
-      model_info,
+      litellm_params: { model: "upstream-alias", custom_llm_provider: "anthropic", merge_reasoning_content_in_choices: false },
+      model_info: { ...model_info, litellm_provider: "anthropic" },
     };
     expect(cacheModelInfo(entry)).toEqual(entry);
-    expect(cacheModelInfo({ ...entry, model_info: { ...model_info, max_tokens: "512", input_cost_per_token: "0" } }))
+    expect(cacheModelInfo({ ...entry, model_info: { ...entry.model_info, max_tokens: "512", input_cost_per_token: "0" } }))
       .toEqual(entry);
     expect(cacheModel({ id: "public-route*", mode: "chat", object: "model", owned_by: "synthetic-owner-secret", created: 123 }))
       .toEqual({ id: "public-route*", mode: "chat" });
