@@ -93,7 +93,7 @@ export function discoveryCacheKey(
   const endpointHash = createHash("sha256").update(baseURL).digest("hex");
   // Invalidate pre-projection caches, which may contain raw response credentials.
   // Never read/migrate their values into this namespace.
-  return `discovery:v2:${endpoint}:${endpointHash}:${headerHash}`;
+  return `discovery:v3:${endpoint}:${endpointHash}:${headerHash}`;
 }
 
 /** Persist only model-list fields used for route matching and mode filtering. */

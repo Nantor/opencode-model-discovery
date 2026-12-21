@@ -24,6 +24,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Convert the legacy public API shape into an OpenCode discovery draft. */
 export function modelInfoDraft(entry: OpenCodeModelEntry, info?: LiteLLMModelInfo): DiscoveredModelInfo {
   const model: DiscoveredModelInfo = { name: entry.name };
+  if (entry.npm !== undefined) model.package = entry.npm;
   if (entry.family !== undefined) model.family = Model.Family.make(entry.family);
   if (entry.limit) model.limit = { ...entry.limit };
   if (entry.cost) {
@@ -69,6 +70,7 @@ export function materializeModelInfo(providerID: string, id: string, draft: Disc
 
 /** Keep applyDiscovery's exported config-style interface compatible. */
 export function applyModelInfoDraft(entry: OpenCodeModelEntry, draft: DiscoveredModelInfo): void {
+  if (draft.package !== undefined) entry.npm = draft.package;
   if (draft.family !== undefined) entry.family = draft.family;
   if (draft.capabilities?.tools !== undefined) entry.tool_call = draft.capabilities.tools;
   if (draft.capabilities?.input && draft.capabilities.output) {

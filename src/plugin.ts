@@ -16,6 +16,7 @@ import {
   fetchModelInfo,
   fetchModels,
   isLiteLLMModel,
+  normalizeBaseURL,
   sanitizeLiteLLMModelInfoEntry,
 } from "./fetch.js";
 import { enhanceModelInfo, findModelsDevEntry, getModelsDevData } from "./models-dev.js";
@@ -55,6 +56,34 @@ const ENDPOINT_ONLY_MODEL_MODES = new Set([
   "realtime",
   "batch",
 ]);
+
+const NATIVE_MODEL_PACKAGES = {
+  anthropic: "@opencode/ai/providers/anthropic-compatible",
+  openai: "@opencode/ai/providers/openai",
+  google: "@opencode/ai/providers/google",
+} as const;
+
+/** Select a native protocol only when LiteLLM identifies a model family it exposes through a unified endpoint. */
+function nativeModelPackage(entry: LiteLLMModelInfoEntry): string | undefined {
+  const upstream = entry.litellm_params.model?.toLowerCase();
+  const explicitProvider = entry.litellm_params.custom_llm_provider?.toLowerCase()
+    ?? entry.model_info.litellm_provider?.toLowerCase();
+  const prefixedProvider = upstream?.includes("/") ? upstream.slice(0, upstream.indexOf("/")) : undefined;
+  const provider = explicitProvider ?? prefixedProvider;
+
+  if (provider === "anthropic") return NATIVE_MODEL_PACKAGES.anthropic;
+  if (provider === "openai") return NATIVE_MODEL_PACKAGES.openai;
+  if (provider === "gemini" || provider === "google") return NATIVE_MODEL_PACKAGES.google;
+  // LiteLLM metadata often omits the provider or wraps a model through Bedrock,
+  // Vertex, or Azure. Inspect canonical IDs, but keep arbitrary public aliases
+  // conservative when upstream metadata is available.
+  const candidates = [upstream, entry.model_info.base_model?.toLowerCase(), upstream ? undefined : entry.model_name.toLowerCase()]
+    .filter((value): value is string => value !== undefined);
+  if (candidates.some((id) => /(?:^|[./_-])claude(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.anthropic;
+  if (candidates.some((id) => /(?:^|[./_-])(?:gpt|codex|o[134])(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.openai;
+  if (candidates.some((id) => /(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.google;
+  return undefined;
+}
 
 async function readOrFetchCache<T>(
   storage: Storage | undefined,
@@ -285,6 +314,14 @@ export async function discoverProviderModels(
       if (!model) continue;
       const info = entry.model_info;
       const draft = modelInfoDraft(model, info);
+      const packageName = nativeModelPackage(entry);
+      if (packageName) {
+        model.npm = packageName;
+        draft.package = packageName;
+        if (packageName === NATIVE_MODEL_PACKAGES.google) {
+          draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}/v1beta` };
+        }
+      }
       const tokenField = maxTokensField(entry);
       if (tokenField) {
         draft.compatibility = { ...draft.compatibility, maxTokensField: tokenField };
