@@ -682,6 +682,8 @@ describe("applyDiscovery", () => {
       { model_name: "mixed", litellm_params: { model: "anthropic/claude-sonnet" }, model_info: { base_model: "openai/gpt-5" } },
       { model_name: "plain-claude", litellm_params: { model: "claude-opus-4" }, model_info: {} },
       { model_name: "unknown", litellm_params: { model: "acme/coder" }, model_info: {} },
+      { model_name: "vllm-llama", litellm_params: { model: "openai/meta-llama/Llama-3.1-8B" }, model_info: { litellm_provider: "openai" } },
+      { model_name: "oss", litellm_params: { model: "openai/gpt-oss-120b" }, model_info: { litellm_provider: "openai" } },
     ];
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => ({
       ok: true,
@@ -705,6 +707,8 @@ describe("applyDiscovery", () => {
     expect(models?.mixed?.npm).toBeUndefined();
     expect(models?.["plain-claude"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
     expect(models?.unknown?.npm).toBeUndefined();
+    expect(models?.["vllm-llama"]?.npm).toBeUndefined();
+    expect(models?.oss?.npm).toBeUndefined();
   });
 
   it.each(["missing", "conflicting", "unavailable"])("excludes image-generation modes from /models when model info is %s", async (infoState) => {

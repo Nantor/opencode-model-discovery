@@ -79,13 +79,15 @@ function nativeModelPackage(entry: LiteLLMModelInfoEntry): string | undefined {
   const families = new Set<string>();
   for (const id of candidates) {
     if (/(?:^|[./_-])claude(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.anthropic);
-    if (/(?:^|[./_-])(?:gpt|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.openai);
+    // gpt-oss is an open-weight family usually served by non-OpenAI hosts without /v1/responses.
+    if (/(?:^|[./_-])(?:gpt(?![./_-]?oss)|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.openai);
     if (/(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.google);
   }
   if (families.size > 1) return undefined;
   if (families.size === 1) return [...families][0];
+  // No provider-only fallback for "openai": LiteLLM reports it for any generic
+  // OpenAI-compatible backend (vLLM, Ollama, ...), which may lack /v1/responses.
   if (provider === "anthropic") return NATIVE_MODEL_PACKAGES.anthropic;
-  if (provider === "openai") return NATIVE_MODEL_PACKAGES.openai;
   if (provider === "gemini" || provider === "google") return NATIVE_MODEL_PACKAGES.google;
   return undefined;
 }
