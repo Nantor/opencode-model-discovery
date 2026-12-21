@@ -34,6 +34,8 @@ Model limits map LiteLLM's `max_input_tokens` to `limit.context` and `limit.inpu
 
 Discovered chat models use a native OpenCode runtime when LiteLLM identifies a supported upstream family: Claude uses `@opencode/ai/providers/anthropic-compatible`, OpenAI models use `@opencode/ai/providers/openai`, and Gemini uses `@opencode/ai/providers/google`. These packages target LiteLLM's unified `/v1/messages`, `/v1/responses`, and `/v1beta/models/...:streamGenerateContent` endpoints respectively. Other or ambiguous models inherit the configured provider package, normally `@opencode/ai/providers/openai-compatible`. An explicitly configured model-level `package` always wins over discovery.
 
+Recognizable upstream or base model IDs take precedence over the reported hosting provider: for example, a Claude model hosted on Google still uses the Anthropic runtime. Conflicting identifiable model families fall back to the provider package. These native routes require gateway support; discovery alone does not verify inference endpoints or credentials.
+
 ### Wildcard routes
 
 Discovered model IDs always use `model_name` from matching `/v2/model/info` metadata, never `litellm_params.model` or `model_info.key`. Wildcard routes (e.g. `claude-opus-4-5*`) keep that exact `model_name`, including when `/v1/models` did not list them. Upstream names may be used to match metadata, but do not replace public route IDs. If no matching metadata is available, the plugin keeps the ID reported by `/v1/models` unchanged.

@@ -678,6 +678,8 @@ describe("applyDiscovery", () => {
       { model_name: "company-gpt", litellm_params: { model: "openai/gpt-5" }, model_info: {} },
       { model_name: "company-gemini", litellm_params: { model: "gemini/gemini-2.5-pro" }, model_info: {} },
       { model_name: "company-bedrock", litellm_params: { model: "bedrock/us.anthropic.claude-3-7-sonnet" }, model_info: {} },
+      { model_name: "claude-fable-5-1*", litellm_params: { model: "claude-fable-5-1*" }, model_info: { litellm_provider: "Google" } },
+      { model_name: "mixed", litellm_params: { model: "anthropic/claude-sonnet" }, model_info: { base_model: "openai/gpt-5" } },
       { model_name: "plain-claude", litellm_params: { model: "claude-opus-4" }, model_info: {} },
       { model_name: "unknown", litellm_params: { model: "acme/coder" }, model_info: {} },
     ];
@@ -699,6 +701,8 @@ describe("applyDiscovery", () => {
     expect(models?.["company-gpt"]?.npm).toBe("@custom/openai-chat");
     expect(models?.["company-gemini"]?.npm).toBe("@opencode/ai/providers/google");
     expect(models?.["company-bedrock"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
+    expect(models?.["claude-fable-5-1*"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
+    expect(models?.mixed?.npm).toBeUndefined();
     expect(models?.["plain-claude"]?.npm).toBe("@opencode/ai/providers/anthropic-compatible");
     expect(models?.unknown?.npm).toBeUndefined();
   });

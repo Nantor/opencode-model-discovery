@@ -71,17 +71,22 @@ function nativeModelPackage(entry: LiteLLMModelInfoEntry): string | undefined {
   const prefixedProvider = upstream?.includes("/") ? upstream.slice(0, upstream.indexOf("/")) : undefined;
   const provider = explicitProvider ?? prefixedProvider;
 
+  // Provider describes the hosting platform, not necessarily the model family:
+  // Google, Azure, and Bedrock can all serve Claude. Prefer identifiable model
+  // IDs before considering provider metadata; ambiguous identities fall back.
+  const candidates = [upstream, entry.model_info.base_model?.toLowerCase(), upstream ? undefined : entry.model_name.toLowerCase()]
+    .filter((value): value is string => value !== undefined);
+  const families = new Set<string>();
+  for (const id of candidates) {
+    if (/(?:^|[./_-])claude(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.anthropic);
+    if (/(?:^|[./_-])(?:gpt|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.openai);
+    if (/(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.google);
+  }
+  if (families.size > 1) return undefined;
+  if (families.size === 1) return [...families][0];
   if (provider === "anthropic") return NATIVE_MODEL_PACKAGES.anthropic;
   if (provider === "openai") return NATIVE_MODEL_PACKAGES.openai;
   if (provider === "gemini" || provider === "google") return NATIVE_MODEL_PACKAGES.google;
-  // LiteLLM metadata often omits the provider or wraps a model through Bedrock,
-  // Vertex, or Azure. Inspect canonical IDs, but keep arbitrary public aliases
-  // conservative when upstream metadata is available.
-  const candidates = [upstream, entry.model_info.base_model?.toLowerCase(), upstream ? undefined : entry.model_name.toLowerCase()]
-    .filter((value): value is string => value !== undefined);
-  if (candidates.some((id) => /(?:^|[./_-])claude(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.anthropic;
-  if (candidates.some((id) => /(?:^|[./_-])(?:gpt|codex|o[134])(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.openai;
-  if (candidates.some((id) => /(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id))) return NATIVE_MODEL_PACKAGES.google;
   return undefined;
 }
 
