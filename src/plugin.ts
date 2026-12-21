@@ -325,9 +325,11 @@ export async function discoverProviderModels(
       if (packageName) {
         model.npm = packageName;
         draft.package = packageName;
-        if (packageName === NATIVE_MODEL_PACKAGES.google) {
-          draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}/v1beta` };
-        }
+        // Native routes append their path (/messages, /responses) to the base URL
+        // verbatim, so the version segment must be part of it, whether or not the
+        // configured URL included /v1.
+        const versionPath = packageName === NATIVE_MODEL_PACKAGES.google ? "/v1beta" : "/v1";
+        draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}${versionPath}` };
       }
       const tokenField = maxTokensField(entry);
       if (tokenField) {
