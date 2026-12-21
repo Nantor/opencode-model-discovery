@@ -109,7 +109,7 @@ The plugin captures these settings separately and removes them from resolved pro
 
 V2 transforms run in registration order and have no post-provider cleanup hook. When the model transform observes a later provider source or edit, the plugin replaces its cleanup registration after that source; the resulting provider/model rebuild uses cleaned settings. This depends on model-registry reconciliation after provider invalidation and preservation of the cleaned settings reference in host snapshots. A provider-only read before reconciliation can still expose the plugin settings, and an already-read snapshot is not modified retroactively.
 
-The lockfile currently uses `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` **2.2.3**. The lifecycle tests simulate the provider/model editor contract; they are not an end-to-end test of a running OpenCode server. The installed editor API exposes neither a final provider-cleanup phase nor original user-config provenance, so the cleanup and precedence boundaries described here remain relevant even when unit tests pass.
+The lockfile currently uses `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` **2.6.6**. The lifecycle tests simulate the provider/model editor contract; the isolated host smoke also exercises OpenCode 2.6.6, including coexistence with native LiteLLM discovery. Its 2.2.3 path is retained but was not rerun with this dependency update. The editor API exposes neither a final provider-cleanup phase nor original user-config provenance, so the cleanup and precedence boundaries described here remain relevant even when unit tests pass.
 
 ### Enrich existing models
 
@@ -129,6 +129,8 @@ For a source-backed model with visible overrides, `enrichExistingModels: false` 
 **V2 provenance limitation:** the editor exposes source definitions and current model drafts, not original user configuration. The plugin identifies visible overrides by comparing the draft with its source. An override already folded into a source, or equal to its source value, cannot be distinguished from inheritance and may be refreshed. OpenCode's later configuration transform applies actual configured values afterward, so those values win regardless of this setting; a config entry first applied later cannot trigger the earlier whole-model skip. The exported config-style helpers receive actual configured entries and therefore preserve those entries directly.
 
 For models without a source definition, OpenCode 2.2.3 supplies `Model.Info.default()` **before** the model-update callback. The plugin compares the current draft with those defaults: visible earlier edits win regardless of `enrichExistingModels`, discovery replaces reported default fields, and unreported fields retain host defaults. This preserves, for example, an earlier `enabled: false`, custom name, or custom output limit while adding discovered context, capabilities, and pricing. Earlier assignments equal to host defaults (such as `tools: true`, `cost: []`, or an output limit of `32000`) cannot be distinguished from untouched defaults and may be refreshed. Later native model configuration still wins, including equal-to-default values.
+
+OpenCode 2.6.6 can discover a source asynchronously when native `providers.<id>.discovery` is enabled alongside this plugin. After that source appears, a replay can make earlier equal-to-default edits visible as differences from the source; with enrichment enabled, those edits then take precedence over this plugin's discovery metadata.
 
 ## models.dev Enhancement
 

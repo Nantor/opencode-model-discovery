@@ -112,6 +112,14 @@ describe("OpenCode V2 provider debugging", () => {
       .toThrow("Invalid runtime model list response");
   });
 
+  it("reports a partial startup inventory as a snapshot without inventing runtime models", () => {
+    const runtime = runtimeProviderConfig('{"data":{"id":"proxy"}}', '{"data":[]}', "proxy");
+    expect(runtime.providers?.proxy.models).toEqual({});
+    expect(modelSummaryCSV({ data: [{ id: "pending" }] }, { data: [] }, {}, "proxy", runtime)).toBe(
+      'model,models,model_info,config,config_name_only,runtime\n"pending",true,false,false,false,false\n',
+    );
+  });
+
   it("merges configuration documents in API priority order and ignores directories", () => {
     const { config, paths } = parseConfigEntries(JSON.stringify([
       { type: "directory", path: "/project/.opencode" },

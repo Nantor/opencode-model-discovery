@@ -13,7 +13,7 @@ npm run lint         # eslint src
 npm run lint:fix     # eslint src --fix
 npm run test         # vitest src scripts (watch)
 npm run test:run     # vitest run src scripts
-npm run test:host    # build + actual OpenCode 2.2.3 smoke (OPENCODE_SMOKE_BINARY overrides CLI)
+npm run test:host    # build + actual OpenCode 2.2.3 or 2.6.6 smoke (OPENCODE_SMOKE_BINARY overrides CLI)
 npm run debug:provider -- <provider-id> # query V2 config/runtime APIs and discovery endpoints
 npm run deploy:local # build (slim default; -- --variant=fallback) + copy to ~/.config/opencode/plugins + `opencode service restart`
 ```
@@ -69,7 +69,7 @@ Durable cache entries use `discovery:v2:` with hashed endpoint/header identity a
 
 ### API and verification boundary
 
-The lockfile currently installs `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` 2.2.3. Inspect the installed implementation as well as declarations/encoder when changing integration behavior: the raw-override documentation does not mean callbacks receive empty models. Lifecycle tests replay simulated editors. `npm run test:host` additionally verifies new/source-backed metadata, partial fields, earlier policy edits, later native config, and memory/host storage pagination parity in a real 2.2.3 private server, using isolated HOME/XDG/database paths and loopback HTTP. Storage checks cover numeric limit boundaries, full traversal, literal prefixes, deleted/absent cursors, and Unicode ordering. It retains artifacts under `/tmp/opencode/model-discovery-host-*` (override with `OPENCODE_SMOKE_TMP`) and requires the exact supported CLI version. F07 cleanup convergence and F08 provenance remain subject to the host boundaries above.
+The lockfile currently installs `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` 2.6.6. Inspect the installed implementation as well as declarations/encoder when changing integration behavior: the raw-override documentation does not mean callbacks receive empty models. Lifecycle tests replay simulated editors. `npm run test:host` additionally verifies new/source-backed metadata, partial fields, earlier policy edits, later native config, and memory/host storage pagination parity in a private 2.2.3 or 2.6.6 server, using isolated HOME/XDG/database paths and loopback HTTP. The 2.6.6 path also exercises native LiteLLM discovery and large context limits; the retained 2.2.3 path was not rerun with the 2.6.6 dependency update. Storage checks cover numeric limit boundaries, full traversal, literal prefixes, deleted/absent cursors, and Unicode ordering. It retains artifacts under `/tmp/opencode/model-discovery-host-*` (override with `OPENCODE_SMOKE_TMP`) and requires one of those exact CLI versions. F07 cleanup convergence and F08 provenance remain subject to the host boundaries above.
 
 ## ESLint conventions
 
