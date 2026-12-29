@@ -43,6 +43,14 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
-    "@opencode-ai/models": "^0.0.120"
+    "@opencode-ai/models": "^0.0.172"
+  },
+  "peerDependencies": {
+    "effect": "4.1.0"
+  },
+  "overrides": {
+    "@opencode-ai/models": {
+      "effect": "$effect"
+    }
   }
 }
