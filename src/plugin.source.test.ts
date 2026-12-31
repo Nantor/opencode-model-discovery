@@ -10,13 +10,13 @@ type Draft = Parameters<Parameters<ModelEditor["update"]>[2]>[0];
 
 // Replay the installed host contract: source definitions seed full model drafts;
 // config's model transform applies explicit values after plugin model transforms.
-async function harness(enrichExistingModels?: boolean): Promise<{
+async function harness(enrichExistingModels?: boolean, modelID = "m", maxInput = 8192): Promise<{
   replay: (before?: object, configured?: object) => Model.Info;
   source: Model.Info;
   cleanup: () => void;
 }> {
   const providerID = Provider.ID.make("gateway");
-  const id = Model.ID.make("m");
+  const id = Model.ID.make(modelID);
   const source = Model.Info.make({
     ...Model.Info.default(providerID, id), name: "Inherited name",
     family: Model.Family.make("inherited-family"),
@@ -35,7 +35,7 @@ async function harness(enrichExistingModels?: boolean): Promise<{
   vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({ data: url.includes("/models")
     ? [{ id }]
     : [{ model_name: id, litellm_params: {}, model_info: {
-      max_input_tokens: 8192, max_output_tokens: 1024,
+      max_input_tokens: maxInput, max_output_tokens: 1024,
       input_cost_per_token: 0.000002, output_cost_per_token: 0.000004,
       supports_vision: false, supports_function_calling: false,
       supported_openai_params: ["max_tokens"],
@@ -106,6 +106,27 @@ describe("V2 source inventory precedence", () => {
     expect(model.compatibility?.maxTokensField).toBe(enrich ? "max_tokens" : "max_completion_tokens");
     expect(h.replay(overrides)).toEqual(model);
     h.cleanup();
+  });
+
+  it.each([undefined, false, true])("lets discovered limits replace the host's OpenAI context cap (enrich: %s)", async (enrich) => {
+    const h = await harness(enrich, "gpt-6.1-sol", 1000000);
+    // OpenCode 2.7.0 caps input and sets context to input + output before this plugin.
+    const capped = { limit: { input: 100000, context: 100000 + h.source.limit.output } };
+    const model = h.replay(capped);
+    expect(model.limit).toEqual({ context: 1000000, input: 1000000, output: 1024 });
+    expect(model.capabilities.tools).toBe(false);
+    expect(h.replay(capped)).toEqual(model);
+    h.cleanup();
+  });
+
+  it("keeps capped limits on other models and alongside other limit edits", async () => {
+    const other = await harness(true, "m", 1000000);
+    const capped = { input: 100000, context: 100000 + other.source.limit.output };
+    expect(other.replay({ limit: capped }).limit).toEqual({ ...capped, output: 1024 });
+    other.cleanup();
+    const gpt = await harness(true, "gpt-6.1-sol", 1000000);
+    expect(gpt.replay({ limit: { input: 100000, output: 123 } }).limit).toEqual({ context: 1000000, input: 100000, output: 123 });
+    gpt.cleanup();
   });
 
   it("treats equal-to-source early values as inherited because provenance is unavailable", async () => {

@@ -20,7 +20,7 @@ import {
   sanitizeLiteLLMModelInfoEntry,
 } from "./fetch.js";
 import { enhanceModelInfo, findModelsDevEntry, getModelsDevData } from "./models-dev.js";
-import { applyModelInfoDraft, modelInfoDraft, sourceModelOverrides } from "./model.js";
+import { applyModelInfoDraft, modelInfoDraft, sourceModelOverrides, withoutHostContextCap } from "./model.js";
 import { buildProviderConfig, modelLimitDraft } from "./provider.js";
 import { providerSettings } from "./provider-settings.js";
 import { errorMessage, fillMissingFields, safeLog } from "./utils.js";
@@ -558,7 +558,7 @@ export const ModelDiscoveryPlugin = async (ctx: Context): Promise<() => void> =>
             // The host draft includes inherited source fields, not just user
             // config. Only differences are visible overrides; equal-value config
             // cannot be identified here. Later config transforms still win.
-            const overrides = sourceModelOverrides(model, source);
+            const overrides = withoutHostContextCap(sourceModelOverrides(model, source), model, source, discoveredModel);
             if (Object.keys(overrides).length && !enrichExistingModels) return;
             Object.assign(model, fillMissingFields(
               fillMissingFields(overrides, discoveredModel), source,

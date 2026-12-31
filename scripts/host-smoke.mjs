@@ -12,8 +12,9 @@ const exec = promisify(execFile);
 const binary = process.env.OPENCODE_SMOKE_BINARY || "opencode";
 const { stdout: version } = await exec(binary, ["--version"]);
 const hostVersion = version.trim();
-assert.ok(["opencode v2.2.3", "opencode v2.6.6"].includes(hostVersion),
-  `This regression targets OpenCode 2.2.3 or 2.6.6, got ${hostVersion}`);
+assert.ok(["opencode v2.2.3", "opencode v2.6.6", "opencode v2.7.0"].includes(hostVersion),
+  `This regression targets OpenCode 2.2.3, 2.6.6, or 2.7.0, got ${hostVersion}`);
+const nativeDiscovery = hostVersion !== "opencode v2.2.3";
 const root = resolve(process.env.OPENCODE_SMOKE_TMP || "/tmp/opencode");
 await mkdir(root, { recursive: true });
 const directory = await mkdtemp(join(root, "model-discovery-host-"));
@@ -62,7 +63,7 @@ try {
     await writeFile(join(cwd, "opencode.json"), JSON.stringify({
       $schema: "https://opencode.ai/config.json",
       providers: Object.fromEntries([false, true].map((enrich) => [`smoke-${enrich}`, {
-        ...(hostVersion === "opencode v2.6.6" && enrich ? { discovery: { format: "litellm" } } : {}),
+        ...(nativeDiscovery && enrich ? { discovery: { format: "litellm" } } : {}),
         models: { "configured-model": configured },
       }])),
     }));
@@ -98,7 +99,7 @@ try {
                 && model.name === configured.name && model.enabled));
           // Native discovery installs its source asynchronously. Wait until the
           // earlier equal-default policy is visible against that source.
-          const nativeReady = hostVersion !== "opencode v2.6.6" || models.some((model) =>
+          const nativeReady = !nativeDiscovery || models.some((model) =>
             model.providerID === "smoke-true" && model.id === "equal-defaults"
             && model.limit.output === 32000 && model.capabilities.tools === true && model.cost.length === 0);
           if (ready && nativeReady) { settled = true; break; }
@@ -128,11 +129,13 @@ try {
         const model = finalModels.find((candidate) => candidate.providerID === providerID && candidate.id === id);
         assert.ok(model, `Missing ${providerID}/${id}`);
         assert.equal(model.package, `@opencode/ai/providers/${pkg}`);
+        // 2.7.0's built-in OpenAI context caps edit the native gpt-6.1-sol source
+        // before this plugin runs; the discovered limit still wins.
         assert.equal(model.limit.context, 1000000, `${providerID}/${id} preserves discovered context`);
         assert.equal(model.limit.input, 1000000);
       }
       assert.equal(data.before[`${providerID}/policy-model`].limit.context, 200000, "Real callback received defaults");
-      const nativeSource = hostVersion === "opencode v2.6.6" && enrich;
+      const nativeSource = nativeDiscovery && enrich;
       for (const id of ["fresh-model", "source-model", ...(nativeSource ? [] : ["equal-defaults"])]) {
         const model = models[id];
         assert.deepEqual(model.limit, { context: 8192, input: 8192, output: 1024 });
@@ -190,7 +193,7 @@ try {
   }
   assert.ok(requests.filter((url) => url.startsWith("/v1/models?")).length >= 4);
   assert.ok(requests.filter((url) => url.startsWith("/v2/model/info?")).length >= 4);
-  if (hostVersion === "opencode v2.6.6") {
+  if (nativeDiscovery) {
     assert.ok(requests.filter((url) => url === "/v1/model/info").length >= 2,
       "Native LiteLLM discovery queried its metadata endpoint for both registration orders");
   }
