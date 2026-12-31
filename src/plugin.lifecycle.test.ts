@@ -148,6 +148,10 @@ describe.each(["earlier", "later"] as const)("V2 discovery lifecycle (%s provide
         { model_name: "claude", litellm_params: { model: "anthropic/claude-sonnet-4" }, model_info: {} },
         { model_name: "gpt", litellm_params: { model: "openai/gpt-5" }, model_info: {} },
         { model_name: "gemini", litellm_params: { model: "gemini/gemini-2.5-pro" }, model_info: {} },
+        { model_name: "gemini-base", litellm_params: { model: "custom/alias", custom_llm_provider: "anthropic" }, model_info: { base_model: "gemini-2.5-pro" } },
+        { model_name: "google-alias", litellm_params: { model: "google/custom-model" }, model_info: {} },
+        { model_name: "google-claude", litellm_params: { model: "google/claude-sonnet-4" }, model_info: {} },
+        { model_name: "conflicting", litellm_params: { model: "anthropic/claude-sonnet-4" }, model_info: { base_model: "gemini-2.5-pro" } },
         { model_name: "plain", litellm_params: { model: "acme/coder" }, model_info: {} },
       ];
       vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(
@@ -161,12 +165,20 @@ describe.each(["earlier", "later"] as const)("V2 discovery lifecycle (%s provide
       const pkg = (id: string): unknown => output.get(`gateway/${id}`)?.package;
       expect(pkg("claude")).toBe("@opencode/ai/providers/anthropic-compatible");
       expect(pkg("gpt")).toBe("@opencode/ai/providers/openai");
-      expect(pkg("gemini")).toBe("@opencode/ai/providers/google");
+      expect(pkg("gemini")).toBeUndefined();
+      expect(pkg("gemini-base")).toBeUndefined();
+      expect(pkg("google-alias")).toBeUndefined();
+      expect(pkg("google-claude")).toBe("@opencode/ai/providers/anthropic-compatible");
+      expect(pkg("conflicting")).toBeUndefined();
       expect(pkg("plain")).toBeUndefined();
       const base = (id: string): unknown => (output.get(`gateway/${id}`)?.settings as Record<string, unknown> | undefined)?.baseURL;
       expect(base("claude")).toBe("http://litellm:4000/v1");
       expect(base("gpt")).toBe("http://litellm:4000/v1");
-      expect(base("gemini")).toBe("http://litellm:4000/v1beta");
+      expect(base("gemini")).toBeUndefined();
+      expect(base("gemini-base")).toBeUndefined();
+      expect(base("google-alias")).toBeUndefined();
+      expect(base("google-claude")).toBe("http://litellm:4000/v1");
+      expect(base("conflicting")).toBeUndefined();
       expect(base("plain")).toBeUndefined();
       h.cleanup();
     });
