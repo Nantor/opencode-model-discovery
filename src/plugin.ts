@@ -60,7 +60,6 @@ const ENDPOINT_ONLY_MODEL_MODES = new Set([
 const NATIVE_MODEL_PACKAGES = {
   anthropic: "@opencode/ai/providers/anthropic-compatible",
   openai: "@opencode/ai/providers/openai",
-  google: "@opencode/ai/providers/google",
 } as const;
 
 /** Select a native protocol only when LiteLLM identifies a model family it exposes through a unified endpoint. */
@@ -76,19 +75,20 @@ function nativeModelPackage(entry: LiteLLMModelInfoEntry): string | undefined {
   // IDs before considering provider metadata; ambiguous identities fall back.
   const candidates = [upstream, entry.model_info.base_model?.toLowerCase(), upstream ? undefined : entry.model_name.toLowerCase()]
     .filter((value): value is string => value !== undefined);
-  const families = new Set<string>();
+  const families = new Set<"anthropic" | "openai" | "gemini">();
   for (const id of candidates) {
-    if (/(?:^|[./_-])claude(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.anthropic);
+    if (/(?:^|[./_-])claude(?:[./_-]|$)/u.test(id)) families.add("anthropic");
     // gpt-oss is an open-weight family usually served by non-OpenAI hosts without /v1/responses.
-    if (/(?:^|[./_-])(?:gpt(?![./_-]?oss)|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.openai);
-    if (/(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id)) families.add(NATIVE_MODEL_PACKAGES.google);
+    if (/(?:^|[./_-])(?:gpt(?![./_-]?oss)|codex|o[134])(?:[./_-]|$)/u.test(id)) families.add("openai");
+    if (/(?:^|[./_-])gemini(?:[./_-]|$)/u.test(id)) families.add("gemini");
   }
   if (families.size > 1) return undefined;
-  if (families.size === 1) return [...families][0];
+  if (families.has("gemini")) return undefined;
+  if (families.has("anthropic")) return NATIVE_MODEL_PACKAGES.anthropic;
+  if (families.has("openai")) return NATIVE_MODEL_PACKAGES.openai;
   // No provider-only fallback for "openai": LiteLLM reports it for any generic
   // OpenAI-compatible backend (vLLM, Ollama, ...), which may lack /v1/responses.
   if (provider === "anthropic") return NATIVE_MODEL_PACKAGES.anthropic;
-  if (provider === "gemini" || provider === "google") return NATIVE_MODEL_PACKAGES.google;
   return undefined;
 }
 
@@ -328,8 +328,7 @@ export async function discoverProviderModels(
         // Native routes append their path (/messages, /responses) to the base URL
         // verbatim, so the version segment must be part of it, whether or not the
         // configured URL included /v1.
-        const versionPath = packageName === NATIVE_MODEL_PACKAGES.google ? "/v1beta" : "/v1";
-        draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}${versionPath}` };
+        draft.settings = { ...draft.settings, baseURL: `${normalizeBaseURL(options.baseURL)}/v1` };
       }
       const tokenField = maxTokensField(entry);
       if (tokenField) {
