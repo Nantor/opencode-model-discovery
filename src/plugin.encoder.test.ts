@@ -1,7 +1,5 @@
-import { ai } from "@opencode/ai";
-import { LanguageModel, LLMRequest } from "@opencode/ai/effect";
-import { OpenAICompatible } from "@opencode/ai/providers/openai-compatible";
-import { fromRequest } from "@opencode/ai/protocols/openai-chat";
+import { AI } from "@opencode/ai";
+import { openaiCompatible } from "@opencode/ai/providers/openai-compatible";
 import type { Context } from "@opencode/plugin/promise/plugin";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,14 +15,24 @@ async function encode(
   compatibility: DiscoveredModelInfo["compatibility"],
   baseURL = "https://gateway.example/v1",
 ): Promise<Record<string, unknown>> {
-  const model = OpenAICompatible.configure({ provider: "gateway", baseURL }).model(id);
-  const request = new LLMRequest({
-    model: LanguageModel.update(model, { compatibility }),
-    system: [], messages: [], tools: [], generation: { maxTokens: 1000 },
-  });
-  const body = await ai.run(fromRequest(request));
-  // Check the actual JSON fields, including absence of the alternative parameter.
-  return JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
+  let body: Record<string, unknown> | undefined;
+  const client = AI.make({ fetch: async (input, init) => {
+    body = JSON.parse(await new Request(input, init).text()) as Record<string, unknown>;
+    const events = [
+      { id: "test", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: "ok" }, finish_reason: null }] },
+      { id: "test", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+    ];
+    return new Response(`${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`,
+      { headers: { "content-type": "text/event-stream" } });
+  } });
+  try {
+    const model = openaiCompatible({ provider: "gateway", baseURL, apiKey: false }).model(id);
+    await client.text({ model: { ...model, compatibility }, prompt: "test", maxTokens: 1000 });
+    if (!body) throw new Error("Encoder did not send a request");
+    return body;
+  } finally {
+    await client.dispose();
+  }
 }
 
 async function expectTokenField(id: string, draft: DiscoveredModelInfo, field: MaxTokensField): Promise<void> {

@@ -17,6 +17,33 @@ export function sourceModelOverrides(model: object, source: object): Record<stri
   }));
 }
 
+const OPENAI_FAMILY_ID = /(^|[/.])gpt-/;
+
+/**
+ * OpenCode 2.7.0's built-in context caps lower `limit.input` of OpenAI-family
+ * sources (and `limit.context` to `input + output`) before this plugin runs.
+ * Such a cap is not an earlier policy edit: drop it where discovery reports the limit.
+ */
+export function withoutHostContextCap(
+  overrides: Record<string, unknown>,
+  model: Pick<Model.Info, "id" | "limit"> & { family?: string; modelID?: string },
+  source: Pick<Model.Info, "limit">,
+  discovered: DiscoveredModelInfo,
+): Record<string, unknown> {
+  const { limit, ...rest } = overrides;
+  if (!isRecord(limit) || typeof limit.input !== "number") return overrides;
+  if (!Object.keys(limit).every((key) => key === "input" || key === "context")) return overrides;
+  if (!/^gpt(?:-|$)/.test(model.family ?? "") && !OPENAI_FAMILY_ID.test(model.id)
+    && !OPENAI_FAMILY_ID.test(model.modelID ?? "")) return overrides;
+  const { input, context } = source.limit;
+  const sourceLimit = input && context ? Math.min(input, context) : input || context;
+  if (limit.input >= sourceLimit) return overrides;
+  if ("context" in limit && limit.context !== limit.input + model.limit.output) return overrides;
+  const kept = Object.fromEntries(Object.entries(limit).filter(([key]) =>
+    discovered.limit?.[key === "input" ? "input" : "context"] === undefined));
+  return Object.keys(kept).length ? { ...rest, limit: kept } : rest;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 }

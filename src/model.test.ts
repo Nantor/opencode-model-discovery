@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelInfoDraft, materializeModelInfo } from "./model.js";
+import { modelInfoDraft, materializeModelInfo, withoutHostContextCap } from "./model.js";
 import { enhanceModelInfo } from "./models-dev.js";
 import { buildProviderConfig } from "./provider.js";
 
@@ -60,5 +60,33 @@ describe("OpenCode model construction", () => {
     const draft = modelInfoDraft({});
     enhanceModelInfo(draft, { id: "lab/model", name: "Model", description: "Test", reasoning: true }, true);
     expect(draft.compatibility).toBeUndefined();
+  });
+});
+
+describe("host context cap overrides", () => {
+  const source = { limit: { context: 1000000, input: 1000000, output: 1024 } };
+  const model = { id: "openai/gpt-6.1-sol", limit: { context: 501024, input: 500000, output: 1024 } };
+  const cap = { name: "Earlier name", limit: { input: 500000, context: 501024 } };
+
+  it("drops only the capped fields that discovery reports", () => {
+    expect(withoutHostContextCap(cap, model, source, { limit: { context: 1000000, input: 1000000 } }))
+      .toEqual({ name: "Earlier name" });
+    expect(withoutHostContextCap(cap, model, source, { limit: { context: 1000000 } }))
+      .toEqual({ name: "Earlier name", limit: { input: 500000 } });
+    expect(withoutHostContextCap(cap, model, source, { limit: { output: 2048 } })).toEqual(cap);
+  });
+
+  it("recognizes the family when the ID does not name it", () => {
+    const discovered = { limit: { context: 1000000, input: 1000000 } };
+    expect(withoutHostContextCap(cap, { ...model, id: "alias" }, source, discovered)).toEqual(cap);
+    expect(withoutHostContextCap(cap, { ...model, id: "alias", family: "gpt-sol" }, source, discovered))
+      .toEqual({ name: "Earlier name" });
+  });
+
+  it("keeps limit edits that do not have the cap's shape", () => {
+    const discovered = { limit: { context: 1000000, input: 1000000 } };
+    for (const limit of [{ input: 2000000 }, { input: 500000, context: 600000 }, { context: 501024 }, { input: 500000, output: 1 }]) {
+      expect(withoutHostContextCap({ limit }, model, source, discovered)).toEqual({ limit });
+    }
   });
 });

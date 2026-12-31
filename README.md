@@ -109,7 +109,7 @@ The plugin captures these settings separately and removes them from resolved pro
 
 V2 transforms run in registration order and have no post-provider cleanup hook. When the model transform observes a later provider source or edit, the plugin replaces its cleanup registration after that source; the resulting provider/model rebuild uses cleaned settings. This depends on model-registry reconciliation after provider invalidation and preservation of the cleaned settings reference in host snapshots. A provider-only read before reconciliation can still expose the plugin settings, and an already-read snapshot is not modified retroactively.
 
-The lockfile currently uses `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` **2.2.3**. The lifecycle tests simulate the provider/model editor contract; they are not an end-to-end test of a running OpenCode server. The installed editor API exposes neither a final provider-cleanup phase nor original user-config provenance, so the cleanup and precedence boundaries described here remain relevant even when unit tests pass.
+The lockfile currently uses `@opencode/plugin`, `@opencode/schema`, and `@opencode/ai` **2.7.0**. The lifecycle tests simulate the provider/model editor contract; the isolated host smoke also exercises OpenCode 2.7.0, including coexistence with native LiteLLM discovery. Its 2.2.3 and 2.6.6 paths are retained but were not rerun with this dependency update. The editor API exposes neither a final provider-cleanup phase nor original user-config provenance, so the cleanup and precedence boundaries described here remain relevant even when unit tests pass.
 
 ### Enrich existing models
 
@@ -129,6 +129,10 @@ For a source-backed model with visible overrides, `enrichExistingModels: false` 
 **V2 provenance limitation:** the editor exposes source definitions and current model drafts, not original user configuration. The plugin identifies visible overrides by comparing the draft with its source. An override already folded into a source, or equal to its source value, cannot be distinguished from inheritance and may be refreshed. OpenCode's later configuration transform applies actual configured values afterward, so those values win regardless of this setting; a config entry first applied later cannot trigger the earlier whole-model skip. The exported config-style helpers receive actual configured entries and therefore preserve those entries directly.
 
 For models without a source definition, OpenCode 2.2.3 supplies `Model.Info.default()` **before** the model-update callback. The plugin compares the current draft with those defaults: visible earlier edits win regardless of `enrichExistingModels`, discovery replaces reported default fields, and unreported fields retain host defaults. This preserves, for example, an earlier `enabled: false`, custom name, or custom output limit while adding discovered context, capabilities, and pricing. Earlier assignments equal to host defaults (such as `tools: true`, `cost: []`, or an output limit of `32000`) cannot be distinguished from untouched defaults and may be refreshed. Later native model configuration still wins, including equal-to-default values.
+
+OpenCode 2.6.6 and 2.7.0 can discover a source asynchronously when native `providers.<id>.discovery` is enabled alongside this plugin. After that source appears, a replay can make earlier equal-to-default edits visible as differences from the source; with enrichment enabled, those edits then take precedence over this plugin's discovery metadata.
+
+OpenCode 2.7.0 also caps the limits of OpenAI-family source models before this plugin runs (for example `gpt-6.1-sol` to 500,000 input tokens). The plugin does not treat that cap as an earlier edit: where discovery reports `limit.input` or `limit.context`, the discovered value replaces the cap, regardless of `enrichExistingModels`. The cap is recognized by its shape on a `gpt` family or `gpt-` model ID: only `limit.input` lowered below the source, optionally with `limit.context` set to input plus output. An earlier edit of exactly that shape is replaced the same way; set the limit in native model configuration to keep a lower value.
 
 ## models.dev Enhancement
 
@@ -216,14 +220,14 @@ npm run deploy:local -- --variant=fallback
 
 ## Verification
 
-Run `npm run test:run`, `npm run lint`, and `npm run build` for unit tests, lint, typechecking, and both bundles. Run `npm run test:host` for the actual-host regression: it builds the plugin, starts isolated OpenCode **2.2.3** private servers with synthetic loopback HTTP discovery, and checks new/source-backed models, partial metadata, earlier policy edits, later native configuration, and memory/host storage pagination parity (limit boundaries, full traversal, prefixes, cursors, and Unicode ordering). HOME, XDG directories, and databases are isolated; the shared service is not used. Artifacts are retained under `/tmp/opencode/model-discovery-host-*` by default (`OPENCODE_SMOKE_TMP` overrides the parent).
+Run `npm run test:run`, `npm run lint`, and `npm run build` for unit tests, lint, typechecking, and both bundles. Run `npm run test:host` for the actual-host regression: it builds the plugin, starts isolated OpenCode **2.2.3**, **2.6.6**, or **2.7.0** private servers with synthetic loopback HTTP discovery, and checks new/source-backed models, partial metadata, earlier policy edits, later native configuration, and memory/host storage pagination parity (limit boundaries, full traversal, prefixes, cursors, and Unicode ordering). HOME, XDG directories, and databases are isolated; the shared service is not used. Artifacts are retained under `/tmp/opencode/model-discovery-host-*` by default (`OPENCODE_SMOKE_TMP` overrides the parent).
 
 The exported `createMemoryStorage()` follows the supported host's scan pagination: omitted or `NaN` limits default to 100; numeric limits are floored and clamped to 1–1000. Keys and exclusive `after` cursors use UTF-8 byte ordering. `next` is the last returned key only when more matching entries remain.
 
-The smoke test requires the supported CLI version and fails on a version mismatch. To use a separate pinned binary:
+The smoke test requires one of those CLI versions and fails on a version mismatch. To use a separate pinned binary:
 
 ```bash
-OPENCODE_SMOKE_BINARY=/path/to/opencode-2.2.3 npm run test:host
+OPENCODE_SMOKE_BINARY=/path/to/opencode-2.7.0 npm run test:host
 ```
 
 ## License
